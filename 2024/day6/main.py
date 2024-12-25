@@ -1,7 +1,6 @@
 from typing import Optional
 from enum import Enum
 from collections import deque
-from itertools import islice
 
 
 class Direction(Enum):
@@ -20,9 +19,7 @@ class Direction(Enum):
                 return Direction.Left
             case Direction.Left:
                 return Direction.Up
-            case _:
-                raise ValueError("Impossible, enum has a specific number of values and it is covered here.")
-            
+
     def get_icon(self) -> str:
         match self:
             case Direction.Up:
@@ -33,22 +30,31 @@ class Direction(Enum):
                 return "v"
             case Direction.Left:
                 return "<"
-            case _:
-                raise ValueError("Impossible, enum has a specific number of values and it is covered here.")
 
 
-def print_grid(grid: list[list[bool]], guard_pos: tuple[int, int], dir_: Direction) -> None:
+def print_grid(
+    grid: list[list[bool]], guard_pos: Optional[tuple[int, int]], dir_: Direction
+) -> None:
     for idx, row in enumerate(grid):
-        row = "".join(dir_.get_icon() if guard_pos == (idx, jdx) else "." if spot else "#" for jdx, spot in enumerate(row))
+        row = "".join(
+            dir_.get_icon() if guard_pos == (idx, jdx) else "." if spot else "#"
+            for jdx, spot in enumerate(row)
+        )
         print(row)
     print()
 
 
-def count_guard_path(grid: list[list[bool]], guard_pos: tuple[int, int], trace: bool = False) -> int:
+def count_guard_path(
+    grid: list[list[bool]], guard_pos_init: tuple[int, int], trace: bool = False
+) -> int:
     x_border, y_border = len(grid), len(grid[0])
+
     def is_outside(x: int, y: int) -> bool:
         return x < 0 or x >= x_border or y < 0 or y >= y_border
-    def move_guard(guard_pos: tuple[int, int], dir_: Direction) -> tuple[Optional[tuple[int, int]], Direction]:
+
+    def move_guard(
+        guard_pos: tuple[int, int], dir_: Direction
+    ) -> tuple[Optional[tuple[int, int]], Direction]:
         x, y = guard_pos
         dx, dy = dir_.value
         x_new, y_new = x + dx, y + dy
@@ -57,9 +63,10 @@ def count_guard_path(grid: list[list[bool]], guard_pos: tuple[int, int], trace: 
         if grid[x_new][y_new]:
             return (x_new, y_new), dir_
         return guard_pos, dir_.turn_right()
-    
+
     dir_ = Direction.Up
-    visited: set[tuple[int, int]] = {guard_pos}
+    visited: set[tuple[int, int]] = {guard_pos_init}
+    guard_pos: Optional[tuple[int, int]] = guard_pos_init
     while guard_pos is not None:
         guard_pos, dir_ = move_guard(guard_pos, dir_)
         if trace:
@@ -70,12 +77,17 @@ def count_guard_path(grid: list[list[bool]], guard_pos: tuple[int, int], trace: 
     return len(visited)
 
 
-
 def find_loops(grid: list[list[bool]], init_guard_pos: tuple[int, int]) -> int:
     x_border, y_border = len(grid), len(grid[0])
+
     def is_outside(x: int, y: int) -> bool:
         return x < 0 or x >= x_border or y < 0 or y >= y_border
-    def move_guard(guard_pos: tuple[int, int], dir_: Direction, block: tuple[int, int] = None) -> tuple[Optional[tuple[int, int]], Direction, bool]:
+
+    def move_guard(
+        guard_pos: tuple[int, int],
+        dir_: Direction,
+        block: Optional[tuple[int, int]] = None,
+    ) -> tuple[Optional[tuple[int, int]], Direction, bool]:
         x, y = guard_pos
         dx, dy = dir_.value
         x_new, y_new = x + dx, y + dy
@@ -84,17 +96,6 @@ def find_loops(grid: list[list[bool]], init_guard_pos: tuple[int, int]) -> int:
         if grid[x_new][y_new] and (block is None or block != (x_new, y_new)):
             return (x_new, y_new), dir_, True
         return guard_pos, dir_.turn_right(), False
-
-    def is_loop(trajectory: deque[tuple[int, int]]) -> bool:
-        loop: list[tuple[int, int]] = []
-        for idx, pos in enumerate(trajectory):
-            if loop and pos == loop[0] and loop == list(islice(trajectory, idx, idx + len(loop))):
-                print(f"The size of the loop was {len(loop)}")
-                return True
-            loop.append(pos)
-            if len(loop) > len(trajectory) - idx:
-                return False
-        return False
 
     def is_loop_trick(trajectory: deque[tuple[int, int]]) -> bool:
         seen: list[tuple[int, int]] = []
@@ -115,11 +116,17 @@ def find_loops(grid: list[list[bool]], init_guard_pos: tuple[int, int]) -> int:
                 seen.append(pos)
         return False
 
-    def find_loop(guard_pos: tuple[int, int], dir_: Direction, block: tuple[int, int], estimated_size: int) -> bool:
-        trajectory = deque([guard_pos])
+    def find_loop(
+        guard_pos_init: tuple[int, int],
+        dir_: Direction,
+        block: tuple[int, int],
+        estimated_size: int,
+    ) -> bool:
+        trajectory = deque([guard_pos_init])
         total_steps = 0
+        guard_pos = guard_pos_init
         while True:
-            guard_pos, dir_, step = move_guard(guard_pos, dir_, block) 
+            guard_pos, dir_, step = move_guard(guard_pos, dir_, block)
             if guard_pos is None:
                 return False
             total_steps += step
@@ -136,7 +143,9 @@ def find_loops(grid: list[list[bool]], init_guard_pos: tuple[int, int]) -> int:
         guard_pos, dir_, _ = move_guard(guard_pos, dir_)
         if guard_pos is not None and guard_pos != init_guard_pos:
             visited.add(guard_pos)
-    return sum(find_loop(init_guard_pos, init_dir, block, len(visited)) for block in visited)
+    return sum(
+        find_loop(init_guard_pos, init_dir, block, len(visited)) for block in visited
+    )
 
 
 def read_map(filename: str) -> tuple[list[list[bool]], tuple[int, int]]:
@@ -145,7 +154,7 @@ def read_map(filename: str) -> tuple[list[list[bool]], tuple[int, int]]:
     with open(filename) as file:
         for idx, line in enumerate(map(lambda x: x.strip(), file.readlines())):
             if guard_pos is None and Direction.Up.get_icon() in line:
-                guard_pos = (idx, line.index(Direction.Up.get_icon())) 
+                guard_pos = (idx, line.index(Direction.Up.get_icon()))
             grid.append([c in {".", "^"} for c in line])
     if guard_pos is None:
         raise ValueError("Missing guard position on the grid, check input!")
