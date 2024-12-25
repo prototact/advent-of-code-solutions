@@ -1,6 +1,6 @@
 from operator import add, mul
 from collections.abc import Callable
-
+from functools import reduce
 
 OPERATIONS = [add, mul]
 
@@ -14,15 +14,16 @@ def is_possible(
     values: list[int],
     operations: list[Callable[[int, int], int]] = OPERATIONS,
 ) -> bool:
-    inits = [values[0]]
-    for value in values[1:]:
-        new_inits: list[int] = []
-        for init_ in inits:
-            for op in operations:
-                output = op(init_, value)
-                new_inits.append(output)
-        inits = new_inits
-    return any(init == test_value for init in inits)
+    return any(
+        init == test_value
+        for init in reduce(
+            lambda inits, value: [
+                op(init_, value) for init_ in inits for op in operations
+            ],
+            values[1:],
+            [values[0]],
+        )
+    )
 
 
 def sum_possible_tests(
